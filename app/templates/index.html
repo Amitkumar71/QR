@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Dynamic QR Linktree{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 p-4 p-md-5 text-center mt-4">
+    <div class="card-body">
+        <i class="fas fa-qrcode fa-3x text-primary mb-3"></i>
+        <h1 class="fw-bold mb-3">One QR Code. All Your Links.</h1>
+        <p class="lead text-muted mb-4">
+            Create a single dynamic QR code that opens a custom link page—perfect for hotels,
+            menus, events, and engraved signage. Add, edit, reorder, or delete links anytime without
+            ever reprinting or re-engraving the QR.
+        </p>
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="{{ url_for('main.register') }}" class="btn btn-primary btn-lg px-4">
+                Get Started Free
+            </a>
+            <a href="{{ url_for('main.login') }}" class="btn btn-outline-secondary btn-lg px-4">
+                Log In
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

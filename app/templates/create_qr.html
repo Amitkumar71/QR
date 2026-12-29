@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Create QR Page - Dynamic QR{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+        <h2 class="mb-3">Create Dynamic QR Page</h2>
+        <p class="text-muted small mb-4">
+            Add as many links as you want. They will all share one permanent QR code that you can update anytime.
+        </p>
+
+        <form method="POST" action="{{ url_for('main.create_qr') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Page Title</label>
+                <input type="text" name="title" class="form-control"
+                       placeholder="e.g. Grand Hotel Guest Services" maxlength="100" required>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold">Short Description (optional)</label>
+                <input type="text" name="description" class="form-control"
+                       placeholder="e.g. Wi-Fi, dining menu, and concierge links" maxlength="300">
+            </div>
+
+            <label class="form-label fw-semibold">Links</label>
+            {% set links = [] %}
+            {% include "_link_rows.html" %}
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="fas fa-qrcode me-1"></i> Generate QR Code
+                </button>
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

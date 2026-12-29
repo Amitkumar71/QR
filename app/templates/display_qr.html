@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}QR Code - {{ title }}{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 text-center">
+    <div class="card-body p-4">
+        <h2 class="mb-1">{{ title }}</h2>
+        <p class="text-muted small mb-3">
+            Scan target: <a href="{{ public_url }}" target="_blank">{{ public_url }}</a>
+        </p>
+
+        <img src="{{ url_for('static', filename='qrcodes/' + qr_id + '.png') }}"
+             class="img-fluid qr-preview border rounded p-2 bg-white mb-4"
+             alt="Dynamic QR Code">
+
+        <div class="d-grid gap-2 col-md-6 mx-auto">
+            <a href="{{ url_for('main.download', qr_id=qr_id) }}" class="btn btn-primary btn-lg">
+                <i class="fas fa-download me-1"></i> Download QR PNG
+            </a>
+            <a href="{{ url_for('main.edit_qr', qr_id=qr_id) }}" class="btn btn-warning">
+                <i class="fas fa-edit me-1"></i> Edit Links
+            </a>
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">
+                Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Edit Links - {{ title }}{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h2 class="mb-0">Edit QR Page</h2>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('main.public_page', qr_id=qr_id) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-external-link-alt me-1"></i> Preview Page
+                </a>
+                <a href="{{ url_for('main.show_qr', qr_id=qr_id) }}" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-qrcode me-1"></i> View QR
+                </a>
+            </div>
+        </div>
+
+        <p class="text-muted small mb-4">
+            Public URL: <code>{{ public_url }}</code> (your printed/engraved QR stays the same).
+        </p>
+
+        <form method="POST" action="{{ url_for('main.edit_qr', qr_id=qr_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Page Title</label>
+                <input type="text" name="title" class="form-control" value="{{ title }}" maxlength="100" required>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold">Short Description (optional)</label>
+                <input type="text" name="description" class="form-control" value="{{ description }}" maxlength="300">
+            </div>
+
+            <label class="form-label fw-semibold">Links</label>
+            {% include "_link_rows.html" %}
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-warning btn-lg">
+                    <i class="fas fa-save me-1"></i> Save Changes
+                </button>
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary btn-lg">Back to Dashboard</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

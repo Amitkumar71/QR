@@ -1,0 +1,19 @@
+services:
+  qr:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    mem_limit: 300m
+    volumes:
+      - qrdata:/app/data
+      - qrcodes:/app/app/static/qrcodes
+    networks: [web]
+
+volumes:
+  qrdata:
+  qrcodes:
+
+networks:
+  web:
+    external: true
+    name: jeetra_default
