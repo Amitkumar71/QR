@@ -13,12 +13,23 @@
              class="img-fluid qr-preview border rounded p-2 bg-white mb-4"
              alt="Dynamic QR Code">
 
-        <div class="d-grid gap-2 col-md-6 mx-auto">
-            <a href="{{ url_for('main.download', qr_id=qr_id) }}" class="btn btn-primary btn-lg">
-                <i class="fas fa-download me-1"></i> Download QR PNG
-            </a>
+        <div class="d-grid gap-2 col-md-7 mx-auto">
+            <div class="btn-group" role="group">
+                <a href="{{ url_for('main.download', qr_id=qr_id, format='png') }}" class="btn btn-primary btn-lg">
+                    <i class="fas fa-download me-1"></i> PNG
+                </a>
+                <a href="{{ url_for('main.download', qr_id=qr_id, format='svg') }}" class="btn btn-outline-primary btn-lg">
+                    <i class="fas fa-vector-square me-1"></i> SVG (Engrave)
+                </a>
+                <a href="{{ url_for('main.download', qr_id=qr_id, format='pdf') }}" class="btn btn-outline-primary btn-lg">
+                    <i class="fas fa-file-pdf me-1"></i> PDF (Print)
+                </a>
+            </div>
             <a href="{{ url_for('main.edit_qr', qr_id=qr_id) }}" class="btn btn-warning">
-                <i class="fas fa-edit me-1"></i> Edit Links
+                <i class="fas fa-edit me-1"></i> Edit Links &amp; Branding
+            </a>
+            <a href="{{ url_for('main.qr_analytics', qr_id=qr_id) }}" class="btn btn-outline-info">
+                <i class="fas fa-chart-bar me-1"></i> View Analytics
             </a>
             <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">
                 Back to Dashboard

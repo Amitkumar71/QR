@@ -54,19 +54,27 @@
                         <label class="form-label small fw-semibold">Text Color</label>
                         <input type="color" name="text_color" id="text_color" class="form-control form-control-color w-100" value="{{ theme.text_color }}">
                     </div>
-                    <div class="col-6">
+                    <div class="col-4">
                         <label class="form-label small fw-semibold">Button Color</label>
                         <input type="color" name="btn_color" id="btn_color" class="form-control form-control-color w-100" value="{{ theme.btn_color }}">
                     </div>
-                    <div class="col-6">
+                    <div class="col-4">
                         <label class="form-label small fw-semibold">Button Text</label>
                         <input type="color" name="btn_text_color" id="btn_text_color" class="form-control form-control-color w-100" value="{{ theme.btn_text_color }}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">QR Code Color</label>
+                        <input type="color" name="qr_color" id="qr_color" class="form-control form-control-color w-100" value="{{ theme.qr_color }}">
                     </div>
                 </div>
 
                 <div class="mt-3">
                     <label class="form-label small fw-semibold">Brand Logo (PNG, JPG, WebP)</label>
                     <input type="file" name="logo" id="logo_input" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp">
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" name="embed_logo_in_qr" value="1" id="embed_logo_in_qr" {{ 'checked' if theme.embed_logo_in_qr else '' }}>
+                        <label class="form-check-label small" for="embed_logo_in_qr">Embed logo in center of QR PNG/PDF</label>
+                    </div>
                     {% if theme.logo_filename %}
                         <div class="d-flex align-items-center gap-3 mt-2">
                             <img src="{{ url_for('static', filename='logos/' + theme.logo_filename) }}" alt="Current Logo" class="rounded-circle border" style="width:44px;height:44px;object-fit:cover;">

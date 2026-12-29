@@ -4,10 +4,30 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <h2 class="mb-0">Your QR Pages</h2>
-    <a href="{{ url_for('main.create_qr') }}" class="btn btn-primary">
-        <i class="fas fa-plus me-1"></i> Create New QR Page
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if pages %}
+            <a href="{{ url_for('main.export_zip', folder=selected_folder, format='svg') }}" class="btn btn-outline-dark btn-sm d-flex align-items-center">
+                <i class="fas fa-file-archive me-1"></i> Export SVGs (.zip)
+            </a>
+            <a href="{{ url_for('main.export_zip', folder=selected_folder, format='png') }}" class="btn btn-outline-secondary btn-sm d-flex align-items-center">
+                <i class="fas fa-file-archive me-1"></i> Export PNGs (.zip)
+            </a>
+        {% endif %}
+        <a href="{{ url_for('main.create_qr') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i> Create New QR Page
+        </a>
+    </div>
 </div>
+
+{% if folders %}
+    <div class="d-flex gap-2 flex-wrap mb-3 align-items-center">
+        <span class="text-muted small fw-semibold"><i class="fas fa-folder me-1"></i>Folders:</span>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-sm {{ 'btn-dark' if not selected_folder else 'btn-outline-dark' }}">All</a>
+        {% for f in folders %}
+            <a href="{{ url_for('main.dashboard', folder=f) }}" class="btn btn-sm {{ 'btn-dark' if selected_folder == f else 'btn-outline-dark' }}">{{ f }}</a>
+        {% endfor %}
+    </div>
+{% endif %}
 
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-body">
@@ -38,6 +58,12 @@
                             <div class="d-flex gap-2 flex-wrap">
                                 <span class="badge bg-secondary">{{ page[4] }} link{{ 's' if page[4] != 1 else '' }}</span>
                                 <span class="badge bg-info text-dark">{{ page[5] }} scan{{ 's' if page[5] != 1 else '' }}</span>
+                                {% if page[6] %}
+                                    <span class="badge bg-light text-dark border"><i class="fas fa-folder me-1"></i>{{ page[6] }}</span>
+                                {% endif %}
+                                {% if page[7] == 'direct' %}
+                                    <span class="badge bg-success">Direct Redirect</span>
+                                {% endif %}
                             </div>
                         </div>
                         <div class="d-flex gap-2 flex-wrap">

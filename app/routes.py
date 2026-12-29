@@ -1,19 +1,22 @@
 import os
+import re
 import threading
 import uuid
+import zipfile
+from datetime import datetime, timezone
 from io import BytesIO
 
-import qrcode
 from PIL import Image
 from flask import (
     Blueprint,
+    Response,
     abort,
     current_app,
     flash,
     redirect,
     render_template,
     request,
-    send_from_directory,
+    send_file,
     session,
     url_for,
 )
@@ -21,19 +24,25 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.analytics import get_client_ip, lookup_geo, parse_device
 from app.db import (
+    DEFAULT_ROUTING,
     DEFAULT_THEME,
     create_page,
     create_user,
     delete_owned_page,
     get_owned_page,
     get_page_analytics,
+    get_page_link,
     get_pages_by_user,
     get_public_page,
     get_user_by_email,
+    get_user_folders,
+    merge_routing,
     merge_theme,
+    record_click,
     record_scan,
     update_owned_page,
 )
+from app.qr_gen import build_qr_pdf_bytes, build_qr_png_bytes, build_qr_svg_bytes
 from app.security import (
     get_csrf_token,
     login_required,
@@ -43,6 +52,7 @@ from app.security import (
 )
 
 bp = Blueprint('main', __name__)
+_TIME_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
 
 
 def _qr_folder():
@@ -83,13 +93,34 @@ def _public_qr_url(qr_id):
     return f"{_base_url()}/p/{qr_id}"
 
 
-def _ensure_qr_image(qr_id):
-    """Generate the QR PNG on disk if it does not already exist."""
-    folder = _qr_folder()
-    path = os.path.join(folder, f"{qr_id}.png")
+def _logo_path_for_theme(theme):
+    logo_name = (theme or {}).get('logo_filename', '')
+    if not logo_name:
+        return None
+    if not (theme or {}).get('embed_logo_in_qr', True):
+        return None
+    path = os.path.join(_logo_folder(), os.path.basename(logo_name))
+    return path if os.path.exists(path) else None
+
+
+def _write_qr_png(qr_id, theme=None):
+    """Render and write the QR PNG to disk using the page's QR color and optional logo."""
+    theme = merge_theme(theme)
+    png_bytes = build_qr_png_bytes(
+        _public_qr_url(qr_id),
+        qr_color=theme.get('qr_color', '#000000'),
+        logo_path=_logo_path_for_theme(theme),
+    )
+    path = os.path.join(_qr_folder(), f"{qr_id}.png")
+    with open(path, 'wb') as f:
+        f.write(png_bytes)
+    return path
+
+
+def _ensure_qr_image(qr_id, theme=None):
+    path = os.path.join(_qr_folder(), f"{qr_id}.png")
     if not os.path.exists(path):
-        img = qrcode.make(_public_qr_url(qr_id))
-        img.save(path)
+        _write_qr_png(qr_id, theme=theme)
     return path
 
 
@@ -100,12 +131,25 @@ def _parse_uuid(value):
         return None
 
 
+def _clean_time(val):
+    s = (val or '').strip()
+    return s if _TIME_RE.match(s) else ''
+
+
 def _extract_links_from_form():
-    """Parse and validate (label, url) pairs from submitted form arrays."""
+    """Parse and validate (label, url, start_time, end_time) tuples from form arrays."""
     labels = request.form.getlist('labels[]')
     urls = request.form.getlist('urls[]')
+    starts = request.form.getlist('start_times[]')
+    ends = request.form.getlist('end_times[]')
+
+    if len(starts) < len(labels):
+        starts = starts + [''] * (len(labels) - len(starts))
+    if len(ends) < len(labels):
+        ends = ends + [''] * (len(labels) - len(ends))
+
     parsed = []
-    for raw_label, raw_url in zip(labels, urls):
+    for raw_label, raw_url, raw_s, raw_e in zip(labels, urls, starts, ends):
         label = (raw_label or '').strip()
         url_val = (raw_url or '').strip()
         if not label and not url_val:
@@ -115,7 +159,7 @@ def _extract_links_from_form():
         safe_url = normalize_url(url_val)
         if not safe_url:
             return None, f'Invalid URL for "{label}". Use http:// or https://.'
-        parsed.append((label[:80], safe_url))
+        parsed.append((label[:80], safe_url, _clean_time(raw_s), _clean_time(raw_e)))
     if not parsed:
         return None, 'Please add at least one link.'
     return parsed, None
@@ -168,9 +212,46 @@ def _extract_theme_from_form(existing_theme=None):
         'btn_color': normalize_hex_color(request.form.get('btn_color'), base['btn_color']),
         'btn_text_color': normalize_hex_color(request.form.get('btn_text_color'), base['btn_text_color']),
         'btn_style': btn_style,
+        'qr_color': normalize_hex_color(request.form.get('qr_color'), base['qr_color']),
+        'embed_logo_in_qr': request.form.get('embed_logo_in_qr') == '1',
         'logo_filename': logo_filename,
     }
     return theme, None
+
+
+def _extract_routing_from_form():
+    mode = request.form.get('routing_mode')
+    if mode not in ('linktree', 'direct'):
+        mode = 'linktree'
+
+    raw_ios = (request.form.get('ios_url') or '').strip()
+    raw_android = (request.form.get('android_url') or '').strip()
+    ios_url = ''
+    android_url = ''
+
+    if raw_ios:
+        ios_url = normalize_url(raw_ios)
+        if not ios_url:
+            return None, 'Invalid iOS redirect URL. Use http:// or https://.'
+    if raw_android:
+        android_url = normalize_url(raw_android)
+        if not android_url:
+            return None, 'Invalid Android redirect URL. Use http:// or https://.'
+
+    return {'mode': mode, 'ios_url': ios_url, 'android_url': android_url}, None
+
+
+def _is_link_active(link, now_hhmm=None):
+    """Check if a link is active at now_hhmm (UTC HH:MM). Supports overnight ranges."""
+    start = link.get('start_time') or ''
+    end = link.get('end_time') or ''
+    if not start or not end:
+        return True
+    if now_hhmm is None:
+        now_hhmm = datetime.now(timezone.utc).strftime('%H:%M')
+    if start <= end:
+        return start <= now_hhmm <= end
+    return now_hhmm >= start or now_hhmm <= end
 
 
 def _require_owned_page(qr_id):
@@ -198,6 +279,7 @@ def _log_scan(page_id):
         _worker()
     else:
         threading.Thread(target=_worker, daemon=True).start()
+    return device
 
 
 @bp.app_context_processor
@@ -298,8 +380,56 @@ def logout():
 @bp.route('/dashboard')
 @login_required
 def dashboard():
-    pages = get_pages_by_user(session['user_id'])
-    return render_template('dashboard.html', pages=pages, base_url=_base_url())
+    selected_folder = (request.args.get('folder') or '').strip()
+    pages = get_pages_by_user(session['user_id'], folder=selected_folder or None)
+    folders = get_user_folders(session['user_id'])
+    return render_template(
+        'dashboard.html',
+        pages=pages,
+        folders=folders,
+        selected_folder=selected_folder,
+        base_url=_base_url(),
+    )
+
+
+@bp.route('/dashboard/export-zip')
+@login_required
+def export_zip():
+    selected_folder = (request.args.get('folder') or '').strip()
+    fmt = request.args.get('format', 'svg').lower()
+    if fmt not in ('svg', 'png'):
+        fmt = 'svg'
+
+    pages = get_pages_by_user(session['user_id'], folder=selected_folder or None)
+    if not pages:
+        flash('No QR pages found to export.', 'warning')
+        return redirect(url_for('main.dashboard'))
+
+    zip_buf = BytesIO()
+    with zipfile.ZipFile(zip_buf, 'w', zipfile.ZIP_DEFLATED) as zf:
+        for p in pages:
+            page_id, title = p[0], p[1]
+            safe_name = re.sub(r'[^a-zA-Z0-9_-]+', '_', title).strip('_') or page_id[:8]
+            target_url = _public_qr_url(page_id)
+            if fmt == 'svg':
+                data_bytes = build_qr_svg_bytes(target_url)
+            else:
+                owned = get_owned_page(page_id, session['user_id'])
+                theme = owned['theme'] if owned else DEFAULT_THEME
+                data_bytes = build_qr_png_bytes(
+                    target_url,
+                    qr_color=theme.get('qr_color', '#000000'),
+                    logo_path=_logo_path_for_theme(theme),
+                )
+            zf.writestr(f"{safe_name}_{page_id[:8]}.{fmt}", data_bytes)
+
+    zip_buf.seek(0)
+    return send_file(
+        zip_buf,
+        mimetype='application/zip',
+        as_attachment=True,
+        download_name=f"qr_codes_{fmt}.zip",
+    )
 
 
 @bp.route('/create', methods=['GET', 'POST'])
@@ -308,35 +438,50 @@ def create_qr():
     if request.method == 'POST':
         title = (request.form.get('title') or '').strip()
         description = (request.form.get('description') or '').strip()
+        folder = (request.form.get('folder') or '').strip()
         if not title:
             flash('Please enter a page title.', 'danger')
-            return render_template('create_qr.html', theme=DEFAULT_THEME), 400
+            return render_template('create_qr.html', theme=DEFAULT_THEME, routing=DEFAULT_ROUTING), 400
 
         links, err = _extract_links_from_form()
         if err:
             flash(err, 'danger')
-            return render_template('create_qr.html', theme=DEFAULT_THEME), 400
+            return render_template('create_qr.html', theme=DEFAULT_THEME, routing=DEFAULT_ROUTING), 400
+
+        routing, route_err = _extract_routing_from_form()
+        if route_err:
+            flash(route_err, 'danger')
+            return render_template('create_qr.html', theme=DEFAULT_THEME, routing=DEFAULT_ROUTING), 400
 
         theme, theme_err = _extract_theme_from_form()
         if theme_err:
             flash(theme_err, 'danger')
-            return render_template('create_qr.html', theme=DEFAULT_THEME), 400
+            return render_template('create_qr.html', theme=DEFAULT_THEME, routing=DEFAULT_ROUTING), 400
 
         qr_id = str(uuid.uuid4())
-        create_page(qr_id, session['user_id'], title[:100], description[:300], links, theme=theme)
+        create_page(
+            qr_id,
+            session['user_id'],
+            title[:100],
+            description[:300],
+            links,
+            theme=theme,
+            folder=folder,
+            routing=routing,
+        )
 
-        _ensure_qr_image(qr_id)
+        _write_qr_png(qr_id, theme=theme)
         flash('Dynamic QR page created!', 'success')
         return redirect(url_for('main.show_qr', qr_id=qr_id))
 
-    return render_template('create_qr.html', theme=DEFAULT_THEME)
+    return render_template('create_qr.html', theme=DEFAULT_THEME, routing=DEFAULT_ROUTING)
 
 
 @bp.route('/qr/<qr_id>')
 @login_required
 def show_qr(qr_id):
     page = _require_owned_page(qr_id)
-    _ensure_qr_image(page['id'])
+    _ensure_qr_image(page['id'], theme=page['theme'])
     return render_template(
         'display_qr.html',
         qr_id=page['id'],
@@ -349,10 +494,38 @@ def show_qr(qr_id):
 @login_required
 def download(qr_id):
     page = _require_owned_page(qr_id)
-    _ensure_qr_image(page['id'])
-    return send_from_directory(
-        _qr_folder(),
-        f"{page['id']}.png",
+    fmt = (request.args.get('format') or 'png').lower()
+    target_url = _public_qr_url(page['id'])
+    theme = page['theme']
+
+    if fmt == 'svg':
+        svg_bytes = build_qr_svg_bytes(target_url)
+        return Response(
+            svg_bytes,
+            mimetype='image/svg+xml',
+            headers={'Content-Disposition': f'attachment; filename="qr_{page["id"]}.svg"'},
+        )
+    if fmt == 'pdf':
+        pdf_bytes = build_qr_pdf_bytes(
+            target_url,
+            qr_color=theme.get('qr_color', '#000000'),
+            logo_path=_logo_path_for_theme(theme),
+        )
+        return send_file(
+            BytesIO(pdf_bytes),
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=f"qr_{page['id']}.pdf",
+        )
+
+    png_bytes = build_qr_png_bytes(
+        target_url,
+        qr_color=theme.get('qr_color', '#000000'),
+        logo_path=_logo_path_for_theme(theme),
+    )
+    return send_file(
+        BytesIO(png_bytes),
+        mimetype='image/png',
         as_attachment=True,
         download_name=f"qr_{page['id']}.png",
     )
@@ -418,6 +591,7 @@ def edit_qr(qr_id):
     if request.method == 'POST':
         title = (request.form.get('title') or '').strip()
         description = (request.form.get('description') or '').strip()
+        folder = (request.form.get('folder') or '').strip()
         if not title:
             flash('Please enter a page title.', 'danger')
             return redirect(url_for('main.edit_qr', qr_id=page_id))
@@ -427,25 +601,43 @@ def edit_qr(qr_id):
             flash(err, 'danger')
             return redirect(url_for('main.edit_qr', qr_id=page_id))
 
+        routing, route_err = _extract_routing_from_form()
+        if route_err:
+            flash(route_err, 'danger')
+            return redirect(url_for('main.edit_qr', qr_id=page_id))
+
         theme, theme_err = _extract_theme_from_form(existing_theme=page.get('theme'))
         if theme_err:
             flash(theme_err, 'danger')
             return redirect(url_for('main.edit_qr', qr_id=page_id))
 
         update_owned_page(
-            page_id, session['user_id'], title[:100], description[:300], links, theme=theme
+            page_id,
+            session['user_id'],
+            title[:100],
+            description[:300],
+            links,
+            theme=theme,
+            folder=folder,
+            routing=routing,
         )
+        _write_qr_png(page_id, theme=theme)
         flash('Page updated! Your existing QR code now reflects all changes.', 'success')
         return redirect(url_for('main.edit_qr', qr_id=page_id))
 
-    links = [(l['id'], l['label'], l['url']) for l in page.get('links', [])]
+    links = [
+        (l['id'], l['label'], l['url'], l.get('start_time', ''), l.get('end_time', ''))
+        for l in page.get('links', [])
+    ]
     return render_template(
         'edit_qr.html',
         qr_id=page_id,
         title=page['title'],
         description=page.get('description', ''),
+        folder=page.get('folder', ''),
         links=links,
         theme=page['theme'],
+        routing=page['routing'],
         public_url=_public_qr_url(page_id),
     )
 
@@ -490,14 +682,51 @@ def public_page(qr_id):
     if not page:
         abort(404)
 
-    _log_scan(valid_id)
+    device = _log_scan(valid_id)
 
-    title, description, raw_links, theme = page
-    links = [(l[1], l[2]) for l in raw_links]
+    title, description, raw_links, theme, routing = page
+    active_links = [l for l in raw_links if _is_link_active(l)]
+    if not active_links:
+        active_links = raw_links
+
+    if routing.get('mode') == 'direct':
+        target = None
+        if device == 'iOS' and routing.get('ios_url'):
+            target = routing['ios_url']
+        elif device == 'Android' and routing.get('android_url'):
+            target = routing['android_url']
+        elif active_links:
+            target = active_links[0]['url']
+            record_click(valid_id, active_links[0]['id'], active_links[0]['label'])
+        if target:
+            return redirect(target)
+
+    links = [(l['id'], l['label']) for l in active_links]
     return render_template(
         'public_page.html',
+        qr_id=valid_id,
         title=title,
         description=description,
         links=links,
         theme=theme,
     )
+
+
+@bp.route('/c/<qr_id>/<link_id>')
+def track_click(qr_id, link_id):
+    valid_qr = _parse_uuid(qr_id)
+    valid_link = _parse_uuid(link_id)
+    if not valid_qr or not valid_link:
+        abort(404)
+
+    found = get_page_link(valid_qr, valid_link)
+    if not found:
+        abort(404)
+
+    label, raw_url = found
+    safe_url = normalize_url(raw_url)
+    if not safe_url:
+        abort(404)
+
+    record_click(valid_qr, valid_link, label)
+    return redirect(safe_url)

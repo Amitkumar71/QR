@@ -66,8 +66,8 @@
             {% endif %}
 
             <div class="d-grid gap-3 mt-4">
-                {% for label, url in links %}
-                    <a href="{{ url }}" target="_blank" rel="noopener noreferrer"
+                {% for link_id, label in links %}
+                    <a href="{{ url_for('main.track_click', qr_id=qr_id, link_id=link_id) }}" target="_blank" rel="noopener noreferrer"
                        class="btn custom-link-btn linktree-btn-anim py-3 px-4 fw-semibold shadow-sm">
                         {{ label }}
                     </a>

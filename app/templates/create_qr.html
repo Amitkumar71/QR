@@ -26,7 +26,10 @@
 
             <label class="form-label fw-semibold">Links</label>
             {% set links = [] %}
+            {% set folder = '' %}
             {% include "_link_rows.html" %}
+
+            {% include "_routing_fields.html" %}
 
             {% include "_theme_fields.html" %}
 

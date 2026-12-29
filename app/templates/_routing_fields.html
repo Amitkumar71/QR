@@ -1,0 +1,46 @@
+<div class="card bg-light border mb-4">
+    <div class="card-body">
+        <h5 class="card-title mb-3"><i class="fas fa-route me-2 text-success"></i>Folder &amp; Smart Routing</h5>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Folder / Group (optional)</label>
+                <input type="text" name="folder" class="form-control form-control-sm"
+                       value="{{ folder or '' }}" placeholder="e.g. Lobby, Rooms 101-120, Tables" maxlength="50">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Scan Behavior</label>
+                <select name="routing_mode" id="routing_mode" class="form-select form-select-sm">
+                    <option value="linktree" {{ 'selected' if routing.mode == 'linktree' else '' }}>Open Branded Linktree Page</option>
+                    <option value="direct" {{ 'selected' if routing.mode == 'direct' else '' }}>Direct Redirect (Skip Page)</option>
+                </select>
+            </div>
+            <div id="os-routing-fields" class="col-12 {{ '' if routing.mode == 'direct' else 'd-none' }}">
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">iOS-Specific URL (optional)</label>
+                        <input type="url" name="ios_url" class="form-control form-control-sm"
+                               value="{{ routing.ios_url }}" placeholder="https://apps.apple.com/...">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Android-Specific URL (optional)</label>
+                        <input type="url" name="android_url" class="form-control form-control-sm"
+                               value="{{ routing.android_url }}" placeholder="https://play.google.com/...">
+                    </div>
+                </div>
+                <div class="form-text">In Direct Redirect mode, iOS/Android scans go to these URLs if set; otherwise they redirect to your first active link.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modeSel = document.getElementById('routing_mode');
+    const osFields = document.getElementById('os-routing-fields');
+    if (modeSel && osFields) {
+        modeSel.addEventListener('change', function () {
+            osFields.classList.toggle('d-none', this.value !== 'direct');
+        });
+    }
+});
+</script>

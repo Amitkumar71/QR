@@ -18,31 +18,60 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
+    <div class="col-6 col-md-3 col-lg">
         <div class="card shadow-sm border-0 text-center p-3">
             <div class="text-muted small">Total Scans</div>
             <div class="h3 fw-bold mb-0">{{ analytics.total_scans }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-6 col-md-3 col-lg">
+        <div class="card shadow-sm border-0 text-center p-3">
+            <div class="text-muted small">Link Clicks</div>
+            <div class="h3 fw-bold text-primary mb-0">{{ analytics.total_clicks }}</div>
+        </div>
+    </div>
+    <div class="col-4 col-md-2 col-lg">
         <div class="card shadow-sm border-0 text-center p-3">
             <div class="text-muted small"><i class="fab fa-android text-success me-1"></i>Android</div>
             <div class="h3 fw-bold mb-0">{{ analytics.devices.Android }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-4 col-md-2 col-lg">
         <div class="card shadow-sm border-0 text-center p-3">
             <div class="text-muted small"><i class="fab fa-apple me-1"></i>iOS</div>
             <div class="h3 fw-bold mb-0">{{ analytics.devices.iOS }}</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-4 col-md-2 col-lg">
         <div class="card shadow-sm border-0 text-center p-3">
             <div class="text-muted small"><i class="fas fa-desktop text-primary me-1"></i>Desktop</div>
             <div class="h3 fw-bold mb-0">{{ analytics.devices.Desktop }}</div>
         </div>
     </div>
 </div>
+
+{% if analytics.link_clicks %}
+    <div class="card shadow-sm border-0 p-3 mb-4">
+        <h6 class="fw-semibold mb-3">Clicks Per Link</h6>
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-7" style="position: relative; height: 220px;">
+                <canvas id="linkClicksChart"></canvas>
+            </div>
+            <div class="col-12 col-md-5">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Link</th><th class="text-end">Clicks</th></tr></thead>
+                        <tbody>
+                            {% for name, count in analytics.link_clicks %}
+                                <tr><td>{{ name }}</td><td class="text-end fw-semibold">{{ count }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
 
 {% if analytics.total_scans > 0 %}
     <div class="row g-3 mb-4">
@@ -188,6 +217,10 @@ function makeBarChart(id, rows, color) {
 
 makeBarChart('countryChart', countryData, '#6610f2');
 makeBarChart('cityChart', cityData, '#d63384');
+const linkClicksData = {{ analytics.link_clicks | tojson }};
+if (document.getElementById('linkClicksChart') && linkClicksData.length > 0) {
+    makeBarChart('linkClicksChart', linkClicksData, '#0d6efd');
+}
 </script>
 {% endif %}
 {% endblock %}
