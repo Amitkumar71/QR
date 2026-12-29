@@ -7,11 +7,13 @@ services:
     volumes:
       - qrdata:/app/data
       - qrcodes:/app/app/static/qrcodes
+      - logos:/app/app/static/logos
     networks: [web]
 
 volumes:
   qrdata:
   qrcodes:
+  logos:
 
 networks:
   web:

@@ -23,6 +23,7 @@ data/
 
 # Local uploads
 /app/static/qrcodes/
+/app/static/logos/
 
 # Build files
 dist/

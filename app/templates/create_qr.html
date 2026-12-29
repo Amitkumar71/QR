@@ -6,10 +6,10 @@
     <div class="card-body p-4">
         <h2 class="mb-3">Create Dynamic QR Page</h2>
         <p class="text-muted small mb-4">
-            Add as many links as you want. They will all share one permanent QR code that you can update anytime.
+            Add as many links as you want and customize your brand look. They all share one permanent QR code.
         </p>
 
-        <form method="POST" action="{{ url_for('main.create_qr') }}">
+        <form method="POST" action="{{ url_for('main.create_qr') }}" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <div class="mb-3">
@@ -28,7 +28,9 @@
             {% set links = [] %}
             {% include "_link_rows.html" %}
 
-            <div class="d-flex gap-2">
+            {% include "_theme_fields.html" %}
+
+            <div class="d-flex gap-2 flex-wrap">
                 <button type="submit" class="btn btn-primary btn-lg">
                     <i class="fas fa-qrcode me-1"></i> Generate QR Code
                 </button>

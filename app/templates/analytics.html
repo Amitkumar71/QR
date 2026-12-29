@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Analytics - {{ title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h2 class="mb-0">{{ title }} — Analytics</h2>
+        <span class="text-muted small">Scan insights by device, country, city, and date</span>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('main.edit_qr', qr_id=qr_id) }}" class="btn btn-warning btn-sm">
+            <i class="fas fa-edit me-1"></i> Edit Page
+        </a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+            Back to Dashboard
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 text-center p-3">
+            <div class="text-muted small">Total Scans</div>
+            <div class="h3 fw-bold mb-0">{{ analytics.total_scans }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 text-center p-3">
+            <div class="text-muted small"><i class="fab fa-android text-success me-1"></i>Android</div>
+            <div class="h3 fw-bold mb-0">{{ analytics.devices.Android }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 text-center p-3">
+            <div class="text-muted small"><i class="fab fa-apple me-1"></i>iOS</div>
+            <div class="h3 fw-bold mb-0">{{ analytics.devices.iOS }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm border-0 text-center p-3">
+            <div class="text-muted small"><i class="fas fa-desktop text-primary me-1"></i>Desktop</div>
+            <div class="h3 fw-bold mb-0">{{ analytics.devices.Desktop }}</div>
+        </div>
+    </div>
+</div>
+
+{% if analytics.total_scans > 0 %}
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-8">
+            <div class="card shadow-sm border-0 p-3 h-100">
+                <h6 class="fw-semibold mb-3">Scans Over Time (Last 30 Active Days)</h6>
+                <div style="position: relative; height: 240px;">
+                    <canvas id="dailyChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-4">
+            <div class="card shadow-sm border-0 p-3 h-100">
+                <h6 class="fw-semibold mb-3">Device Breakdown</h6>
+                <div style="position: relative; height: 240px;">
+                    <canvas id="deviceChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6">
+            <div class="card shadow-sm border-0 p-3 h-100">
+                <h6 class="fw-semibold mb-3">Top Countries</h6>
+                <div style="position: relative; height: 220px;" class="mb-3">
+                    <canvas id="countryChart"></canvas>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Country</th><th class="text-end">Scans</th></tr></thead>
+                        <tbody>
+                            {% for name, count in analytics.top_countries %}
+                                <tr><td>{{ name }}</td><td class="text-end fw-semibold">{{ count }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="card shadow-sm border-0 p-3 h-100">
+                <h6 class="fw-semibold mb-3">Top Cities</h6>
+                <div style="position: relative; height: 220px;" class="mb-3">
+                    <canvas id="cityChart"></canvas>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>City</th><th class="text-end">Scans</th></tr></thead>
+                        <tbody>
+                            {% for name, count in analytics.top_cities %}
+                                <tr><td>{{ name }}</td><td class="text-end fw-semibold">{{ count }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 p-3">
+        <h6 class="fw-semibold mb-3">Recent Scans</h6>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped mb-0">
+                <thead>
+                    <tr><th>Time (UTC)</th><th>Device</th><th>Country</th><th>City</th></tr>
+                </thead>
+                <tbody>
+                    {% for ev in analytics.recent %}
+                        <tr>
+                            <td class="small">{{ ev.ts[:19].replace('T', ' ') }}</td>
+                            <td>{{ ev.device }}</td>
+                            <td>{{ ev.country }}</td>
+                            <td>{{ ev.city }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% else %}
+    <div class="card shadow-sm border-0 text-center p-5">
+        <i class="fas fa-chart-pie fa-3x text-muted mb-3"></i>
+        <h5>No scans recorded yet</h5>
+        <p class="text-muted mb-0">Once people scan your QR code, device and location charts will appear here.</p>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if analytics.total_scans > 0 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+const dailyData = {{ analytics.daily | tojson }};
+const deviceData = {{ analytics.devices | tojson }};
+const countryData = {{ analytics.top_countries | tojson }};
+const cityData = {{ analytics.top_cities | tojson }};
+
+new Chart(document.getElementById('dailyChart'), {
+    type: 'line',
+    data: {
+        labels: dailyData.map(d => d[0]),
+        datasets: [{
+            label: 'Scans',
+            data: dailyData.map(d => d[1]),
+            borderColor: '#0d6efd',
+            backgroundColor: 'rgba(13, 110, 253, 0.15)',
+            fill: true,
+            tension: 0.3
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById('deviceChart'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Android', 'iOS', 'Desktop', 'Other'],
+        datasets: [{
+            data: [deviceData.Android, deviceData.iOS, deviceData.Desktop, deviceData.Other],
+            backgroundColor: ['#198754', '#212529', '#0d6efd', '#adb5bd']
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+});
+
+function makeBarChart(id, rows, color) {
+    new Chart(document.getElementById(id), {
+        type: 'bar',
+        data: {
+            labels: rows.map(r => r[0]),
+            datasets: [{ label: 'Scans', data: rows.map(r => r[1]), backgroundColor: color }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+}
+
+makeBarChart('countryChart', countryData, '#6610f2');
+makeBarChart('cityChart', cityData, '#d63384');
+</script>
+{% endif %}
+{% endblock %}

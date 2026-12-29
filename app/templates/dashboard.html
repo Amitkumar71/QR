@@ -35,9 +35,15 @@
                             {% if page[2] %}
                                 <p class="text-muted small mb-1">{{ page[2] }}</p>
                             {% endif %}
-                            <span class="badge bg-secondary">{{ page[4] }} link{{ 's' if page[4] != 1 else '' }}</span>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <span class="badge bg-secondary">{{ page[4] }} link{{ 's' if page[4] != 1 else '' }}</span>
+                                <span class="badge bg-info text-dark">{{ page[5] }} scan{{ 's' if page[5] != 1 else '' }}</span>
+                            </div>
                         </div>
                         <div class="d-flex gap-2 flex-wrap">
+                            <a href="{{ url_for('main.qr_analytics', qr_id=page[0]) }}" class="btn btn-outline-info btn-sm">
+                                <i class="fas fa-chart-bar me-1"></i> Analytics
+                            </a>
                             <a href="{{ url_for('main.public_page', qr_id=page[0]) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
                                 <i class="fas fa-external-link-alt me-1"></i> Preview
                             </a>
@@ -45,7 +51,7 @@
                                 <i class="fas fa-qrcode me-1"></i> QR Image
                             </a>
                             <a href="{{ url_for('main.edit_qr', qr_id=page[0]) }}" class="btn btn-warning btn-sm">
-                                <i class="fas fa-edit me-1"></i> Edit Links
+                                <i class="fas fa-edit me-1"></i> Edit
                             </a>
                             <form method="POST" action="{{ url_for('main.delete_qr', qr_id=page[0]) }}"
                                   onsubmit="return confirm('Delete this QR page? Existing printed QRs will stop working.');">

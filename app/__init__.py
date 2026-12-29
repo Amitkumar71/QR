@@ -19,6 +19,7 @@ def create_app(data_file=None):
     app.config.update(
         SECRET_KEY=secret_key,
         UPLOAD_FOLDER=os.path.join(os.path.dirname(__file__), 'static', 'qrcodes'),
+        LOGO_FOLDER=os.path.join(os.path.dirname(__file__), 'static', 'logos'),
         DATA_FILE=data_file or os.environ.get('DATA_FILE') or default_data_file,
         BASE_URL=os.environ.get('BASE_URL'),
         SESSION_COOKIE_HTTPONLY=True,

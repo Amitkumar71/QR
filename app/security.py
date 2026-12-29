@@ -1,8 +1,11 @@
 import hmac
+import re
 import secrets
 from functools import wraps
 from urllib.parse import urlparse
 from flask import session, redirect, url_for, flash, request, abort
+
+_HEX_COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
 
 
 def get_csrf_token():
@@ -47,3 +50,9 @@ def normalize_url(raw_url):
     if is_safe_url(cleaned):
         return cleaned
     return None
+
+
+def normalize_hex_color(raw_color, default):
+    """Return a validated #RRGGBB color string, or default if invalid."""
+    val = (raw_color or '').strip()
+    return val.lower() if _HEX_COLOR_RE.match(val) else default

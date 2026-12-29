@@ -1,0 +1,176 @@
+<div class="card bg-light border mb-4">
+    <div class="card-body">
+        <h5 class="card-title mb-3"><i class="fas fa-palette me-2 text-primary"></i>Look &amp; Feel / Branding</h5>
+
+        <div class="mb-3">
+            <label class="form-label small fw-semibold d-block">Quick Presets</label>
+            <div class="d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-dark theme-preset"
+                        data-bg-type="gradient" data-c1="#1d2671" data-c2="#c33764"
+                        data-text="#ffffff" data-btn="#ffffff" data-btn-text="#1f2937">Midnight Berry</button>
+                <button type="button" class="btn btn-sm btn-outline-primary theme-preset"
+                        data-bg-type="gradient" data-c1="#0f2027" data-c2="#2c5364"
+                        data-text="#ffffff" data-btn="#ffffff" data-btn-text="#0f2027">Deep Ocean</button>
+                <button type="button" class="btn btn-sm btn-outline-danger theme-preset"
+                        data-bg-type="gradient" data-c1="#ff512f" data-c2="#dd2476"
+                        data-text="#ffffff" data-btn="#ffffff" data-btn-text="#1f2937">Sunset</button>
+                <button type="button" class="btn btn-sm btn-outline-success theme-preset"
+                        data-bg-type="gradient" data-c1="#134e5e" data-c2="#71b280"
+                        data-text="#ffffff" data-btn="#ffffff" data-btn-text="#134e5e">Emerald</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary theme-preset"
+                        data-bg-type="solid" data-c1="#f3f4f6" data-c2="#f3f4f6"
+                        data-text="#111827" data-btn="#111827" data-btn-text="#ffffff">Clean Light</button>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-7">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Background Type</label>
+                        <select name="bg_type" id="bg_type" class="form-select form-select-sm">
+                            <option value="gradient" {{ 'selected' if theme.bg_type == 'gradient' else '' }}>Gradient</option>
+                            <option value="solid" {{ 'selected' if theme.bg_type == 'solid' else '' }}>Solid Color</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Button Style</label>
+                        <select name="btn_style" id="btn_style" class="form-select form-select-sm">
+                            <option value="rounded" {{ 'selected' if theme.btn_style == 'rounded' else '' }}>Rounded</option>
+                            <option value="pill" {{ 'selected' if theme.btn_style == 'pill' else '' }}>Pill</option>
+                            <option value="square" {{ 'selected' if theme.btn_style == 'square' else '' }}>Square</option>
+                            <option value="outline" {{ 'selected' if theme.btn_style == 'outline' else '' }}>Outline</option>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">BG Color 1</label>
+                        <input type="color" name="bg_color1" id="bg_color1" class="form-control form-control-color w-100" value="{{ theme.bg_color1 }}">
+                    </div>
+                    <div class="col-4" id="bg_color2_wrap">
+                        <label class="form-label small fw-semibold">BG Color 2</label>
+                        <input type="color" name="bg_color2" id="bg_color2" class="form-control form-control-color w-100" value="{{ theme.bg_color2 }}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Text Color</label>
+                        <input type="color" name="text_color" id="text_color" class="form-control form-control-color w-100" value="{{ theme.text_color }}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Button Color</label>
+                        <input type="color" name="btn_color" id="btn_color" class="form-control form-control-color w-100" value="{{ theme.btn_color }}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Button Text</label>
+                        <input type="color" name="btn_text_color" id="btn_text_color" class="form-control form-control-color w-100" value="{{ theme.btn_text_color }}">
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <label class="form-label small fw-semibold">Brand Logo (PNG, JPG, WebP)</label>
+                    <input type="file" name="logo" id="logo_input" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp">
+                    {% if theme.logo_filename %}
+                        <div class="d-flex align-items-center gap-3 mt-2">
+                            <img src="{{ url_for('static', filename='logos/' + theme.logo_filename) }}" alt="Current Logo" class="rounded-circle border" style="width:44px;height:44px;object-fit:cover;">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="remove_logo" value="1" id="remove_logo">
+                                <label class="form-check-label small text-danger" for="remove_logo">Remove current logo</label>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold d-block">Live Mobile Preview</label>
+                <div id="theme-preview-box" class="rounded-4 p-3 text-center shadow-sm" style="min-height: 220px;">
+                    <div class="mx-auto mb-2 d-flex align-items-center justify-content-center" style="width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,0.2);overflow:hidden;">
+                        {% if theme.logo_filename %}
+                            <img id="preview-logo-img" src="{{ url_for('static', filename='logos/' + theme.logo_filename) }}" style="width:100%;height:100%;object-fit:cover;">
+                        {% else %}
+                            <i id="preview-logo-icon" class="fas fa-link"></i>
+                            <img id="preview-logo-img" class="d-none" style="width:100%;height:100%;object-fit:cover;">
+                        {% endif %}
+                    </div>
+                    <div id="preview-title" class="fw-bold small mb-1">Your Brand Title</div>
+                    <div id="preview-desc" class="small opacity-75 mb-3" style="font-size:0.75rem;">Tap any link below</div>
+                    <div class="d-grid gap-2">
+                        <div class="preview-btn py-2 px-3 small fw-semibold">Sample Link 1</div>
+                        <div class="preview-btn py-2 px-3 small fw-semibold">Sample Link 2</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const bgType = document.getElementById('bg_type');
+    const c1 = document.getElementById('bg_color1');
+    const c2 = document.getElementById('bg_color2');
+    const c2Wrap = document.getElementById('bg_color2_wrap');
+    const textColor = document.getElementById('text_color');
+    const btnColor = document.getElementById('btn_color');
+    const btnTextColor = document.getElementById('btn_text_color');
+    const btnStyle = document.getElementById('btn_style');
+    const previewBox = document.getElementById('theme-preview-box');
+    const previewBtns = document.querySelectorAll('.preview-btn');
+    const logoInput = document.getElementById('logo_input');
+    const previewLogoImg = document.getElementById('preview-logo-img');
+    const previewLogoIcon = document.getElementById('preview-logo-icon');
+
+    function updatePreview() {
+        c2Wrap.style.opacity = bgType.value === 'solid' ? '0.4' : '1';
+        previewBox.style.background = bgType.value === 'solid'
+            ? c1.value
+            : `linear-gradient(135deg, ${c1.value} 0%, ${c2.value} 100%)`;
+        previewBox.style.color = textColor.value;
+
+        const radiusMap = { rounded: '12px', pill: '50px', square: '4px', outline: '12px' };
+        previewBtns.forEach(btn => {
+            btn.style.borderRadius = radiusMap[btnStyle.value] || '12px';
+            if (btnStyle.value === 'outline') {
+                btn.style.background = 'transparent';
+                btn.style.border = `2px solid ${btnColor.value}`;
+                btn.style.color = textColor.value;
+            } else {
+                btn.style.background = btnColor.value;
+                btn.style.border = 'none';
+                btn.style.color = btnTextColor.value;
+            }
+        });
+    }
+
+    document.querySelectorAll('.theme-preset').forEach(btn => {
+        btn.addEventListener('click', function () {
+            bgType.value = this.dataset.bgType;
+            c1.value = this.dataset.c1;
+            c2.value = this.dataset.c2;
+            textColor.value = this.dataset.text;
+            btnColor.value = this.dataset.btn;
+            btnTextColor.value = this.dataset.btnText;
+            updatePreview();
+        });
+    });
+
+    [bgType, c1, c2, textColor, btnColor, btnTextColor, btnStyle].forEach(el => {
+        el.addEventListener('input', updatePreview);
+        el.addEventListener('change', updatePreview);
+    });
+
+    if (logoInput) {
+        logoInput.addEventListener('change', function () {
+            const file = this.files && this.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                previewLogoImg.src = e.target.result;
+                previewLogoImg.classList.remove('d-none');
+                if (previewLogoIcon) previewLogoIcon.classList.add('d-none');
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    updatePreview();
+});
+</script>

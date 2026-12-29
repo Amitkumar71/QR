@@ -1,4 +1,5 @@
 import os
+import threading
 import uuid
 from io import BytesIO
 
@@ -18,17 +19,28 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from app.analytics import get_client_ip, lookup_geo, parse_device
 from app.db import (
+    DEFAULT_THEME,
     create_page,
     create_user,
     delete_owned_page,
     get_owned_page,
+    get_page_analytics,
     get_pages_by_user,
     get_public_page,
     get_user_by_email,
+    merge_theme,
+    record_scan,
     update_owned_page,
 )
-from app.security import get_csrf_token, login_required, normalize_url, validate_csrf
+from app.security import (
+    get_csrf_token,
+    login_required,
+    normalize_hex_color,
+    normalize_url,
+    validate_csrf,
+)
 
 bp = Blueprint('main', __name__)
 
@@ -39,6 +51,25 @@ def _qr_folder():
     )
     os.makedirs(folder, exist_ok=True)
     return folder
+
+
+def _logo_folder():
+    folder = current_app.config.get('LOGO_FOLDER') or os.path.join(
+        os.path.dirname(__file__), 'static', 'logos'
+    )
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def _remove_file_safe(folder, filename):
+    if not filename:
+        return
+    path = os.path.join(folder, os.path.basename(filename))
+    if os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
 
 def _base_url():
@@ -90,6 +121,58 @@ def _extract_links_from_form():
     return parsed, None
 
 
+def _save_logo(file_storage, existing_filename=''):
+    """Validate, resize, and store a brand logo as PNG; returns (filename, error)."""
+    if not file_storage or not file_storage.filename:
+        return existing_filename, None
+    try:
+        img = Image.open(BytesIO(file_storage.read()))
+        img.verify()
+        file_storage.stream.seek(0)
+        img = Image.open(BytesIO(file_storage.read())).convert('RGBA')
+        img.thumbnail((256, 256))
+    except Exception:
+        return existing_filename, 'Invalid logo image. Please upload a PNG, JPG, or WebP.'
+
+    new_name = f"{uuid.uuid4()}.png"
+    dest = os.path.join(_logo_folder(), new_name)
+    img.save(dest, format='PNG', optimize=True)
+    _remove_file_safe(_logo_folder(), existing_filename)
+    return new_name, None
+
+
+def _extract_theme_from_form(existing_theme=None):
+    base = merge_theme(existing_theme)
+    bg_type = request.form.get('bg_type')
+    if bg_type not in ('gradient', 'solid'):
+        bg_type = base['bg_type']
+    btn_style = request.form.get('btn_style')
+    if btn_style not in ('rounded', 'pill', 'square', 'outline'):
+        btn_style = base['btn_style']
+
+    logo_filename = base.get('logo_filename', '')
+    if request.form.get('remove_logo') == '1' and logo_filename:
+        _remove_file_safe(_logo_folder(), logo_filename)
+        logo_filename = ''
+
+    logo_file = request.files.get('logo')
+    logo_filename, logo_err = _save_logo(logo_file, logo_filename)
+    if logo_err:
+        return None, logo_err
+
+    theme = {
+        'bg_type': bg_type,
+        'bg_color1': normalize_hex_color(request.form.get('bg_color1'), base['bg_color1']),
+        'bg_color2': normalize_hex_color(request.form.get('bg_color2'), base['bg_color2']),
+        'text_color': normalize_hex_color(request.form.get('text_color'), base['text_color']),
+        'btn_color': normalize_hex_color(request.form.get('btn_color'), base['btn_color']),
+        'btn_text_color': normalize_hex_color(request.form.get('btn_text_color'), base['btn_text_color']),
+        'btn_style': btn_style,
+        'logo_filename': logo_filename,
+    }
+    return theme, None
+
+
 def _require_owned_page(qr_id):
     valid_id = _parse_uuid(qr_id)
     if not valid_id:
@@ -98,6 +181,23 @@ def _require_owned_page(qr_id):
     if not page:
         abort(404)
     return page
+
+
+def _log_scan(page_id):
+    """Capture device & geo location and record scan (async in prod, sync in tests)."""
+    user_agent = request.headers.get('User-Agent', '')
+    client_ip = get_client_ip(request)
+    device = parse_device(user_agent)
+    data_file = current_app.config['DATA_FILE']
+
+    def _worker():
+        country, city = lookup_geo(client_ip)
+        record_scan(page_id, device, country, city, data_file=data_file)
+
+    if current_app.config.get('TESTING'):
+        _worker()
+    else:
+        threading.Thread(target=_worker, daemon=True).start()
 
 
 @bp.app_context_processor
@@ -210,21 +310,26 @@ def create_qr():
         description = (request.form.get('description') or '').strip()
         if not title:
             flash('Please enter a page title.', 'danger')
-            return render_template('create_qr.html'), 400
+            return render_template('create_qr.html', theme=DEFAULT_THEME), 400
 
         links, err = _extract_links_from_form()
         if err:
             flash(err, 'danger')
-            return render_template('create_qr.html'), 400
+            return render_template('create_qr.html', theme=DEFAULT_THEME), 400
+
+        theme, theme_err = _extract_theme_from_form()
+        if theme_err:
+            flash(theme_err, 'danger')
+            return render_template('create_qr.html', theme=DEFAULT_THEME), 400
 
         qr_id = str(uuid.uuid4())
-        create_page(qr_id, session['user_id'], title[:100], description[:300], links)
+        create_page(qr_id, session['user_id'], title[:100], description[:300], links, theme=theme)
 
         _ensure_qr_image(qr_id)
         flash('Dynamic QR page created!', 'success')
         return redirect(url_for('main.show_qr', qr_id=qr_id))
 
-    return render_template('create_qr.html')
+    return render_template('create_qr.html', theme=DEFAULT_THEME)
 
 
 @bp.route('/qr/<qr_id>')
@@ -322,8 +427,15 @@ def edit_qr(qr_id):
             flash(err, 'danger')
             return redirect(url_for('main.edit_qr', qr_id=page_id))
 
-        update_owned_page(page_id, session['user_id'], title[:100], description[:300], links)
-        flash('Links updated! Your existing QR code now points to the updated list.', 'success')
+        theme, theme_err = _extract_theme_from_form(existing_theme=page.get('theme'))
+        if theme_err:
+            flash(theme_err, 'danger')
+            return redirect(url_for('main.edit_qr', qr_id=page_id))
+
+        update_owned_page(
+            page_id, session['user_id'], title[:100], description[:300], links, theme=theme
+        )
+        flash('Page updated! Your existing QR code now reflects all changes.', 'success')
         return redirect(url_for('main.edit_qr', qr_id=page_id))
 
     links = [(l['id'], l['label'], l['url']) for l in page.get('links', [])]
@@ -333,7 +445,21 @@ def edit_qr(qr_id):
         title=page['title'],
         description=page.get('description', ''),
         links=links,
+        theme=page['theme'],
         public_url=_public_qr_url(page_id),
+    )
+
+
+@bp.route('/qr/<qr_id>/analytics')
+@login_required
+def qr_analytics(qr_id):
+    page = _require_owned_page(qr_id)
+    analytics = get_page_analytics(page['id'])
+    return render_template(
+        'analytics.html',
+        qr_id=page['id'],
+        title=page['title'],
+        analytics=analytics,
     )
 
 
@@ -342,14 +468,12 @@ def edit_qr(qr_id):
 def delete_qr(qr_id):
     page = _require_owned_page(qr_id)
     page_id = page['id']
-    delete_owned_page(page_id, session['user_id'])
+    deleted = delete_owned_page(page_id, session['user_id'])
 
-    img_path = os.path.join(_qr_folder(), f"{page_id}.png")
-    if os.path.exists(img_path):
-        try:
-            os.remove(img_path)
-        except OSError:
-            pass
+    _remove_file_safe(_qr_folder(), f"{page_id}.png")
+    if deleted:
+        logo_name = deleted.get('theme', {}).get('logo_filename', '')
+        _remove_file_safe(_logo_folder(), logo_name)
 
     flash('QR page deleted.', 'info')
     return redirect(url_for('main.dashboard'))
@@ -366,11 +490,14 @@ def public_page(qr_id):
     if not page:
         abort(404)
 
-    title, description, raw_links = page
+    _log_scan(valid_id)
+
+    title, description, raw_links, theme = page
     links = [(l[1], l[2]) for l in raw_links]
     return render_template(
         'public_page.html',
         title=title,
         description=description,
         links=links,
+        theme=theme,
     )
