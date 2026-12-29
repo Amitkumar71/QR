@@ -55,3 +55,12 @@ footer {
 .linktree-btn-anim {
     transition: transform 0.15s ease, opacity 0.15s ease;
 }
+
+@media (max-width: 575.98px) {
+    .dashboard-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .dashboard-actions form {
+        grid-column: span 2;
+    }
+}

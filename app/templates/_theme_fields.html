@@ -42,30 +42,30 @@
                             <option value="outline" {{ 'selected' if theme.btn_style == 'outline' else '' }}>Outline</option>
                         </select>
                     </div>
-                    <div class="col-4">
-                        <label class="form-label small fw-semibold">BG Color 1</label>
-                        <input type="color" name="bg_color1" id="bg_color1" class="form-control form-control-color w-100" value="{{ theme.bg_color1 }}">
-                    </div>
-                    <div class="col-4" id="bg_color2_wrap">
-                        <label class="form-label small fw-semibold">BG Color 2</label>
-                        <input type="color" name="bg_color2" id="bg_color2" class="form-control form-control-color w-100" value="{{ theme.bg_color2 }}">
-                    </div>
-                    <div class="col-4">
-                        <label class="form-label small fw-semibold">Text Color</label>
-                        <input type="color" name="text_color" id="text_color" class="form-control form-control-color w-100" value="{{ theme.text_color }}">
-                    </div>
-                    <div class="col-4">
-                        <label class="form-label small fw-semibold">Button Color</label>
-                        <input type="color" name="btn_color" id="btn_color" class="form-control form-control-color w-100" value="{{ theme.btn_color }}">
-                    </div>
-                    <div class="col-4">
-                        <label class="form-label small fw-semibold">Button Text</label>
-                        <input type="color" name="btn_text_color" id="btn_text_color" class="form-control form-control-color w-100" value="{{ theme.btn_text_color }}">
-                    </div>
-                    <div class="col-4">
-                        <label class="form-label small fw-semibold">QR Code Color</label>
-                        <input type="color" name="qr_color" id="qr_color" class="form-control form-control-color w-100" value="{{ theme.qr_color }}">
-                    </div>
+
+                    {% set color_fields = [
+                        ('bg_color1', 'BG Color 1', theme.bg_color1, ''),
+                        ('bg_color2', 'BG Color 2', theme.bg_color2, 'bg_color2_wrap'),
+                        ('text_color', 'Text Color', theme.text_color, ''),
+                        ('btn_color', 'Button Color', theme.btn_color, ''),
+                        ('btn_text_color', 'Button Text', theme.btn_text_color, ''),
+                        ('qr_color', 'QR Code Color', theme.qr_color, '')
+                    ] %}
+                    {% for fid, flabel, fval, wrap_id in color_fields %}
+                        <div class="col-6 col-sm-4" {% if wrap_id %}id="{{ wrap_id }}"{% endif %}>
+                            <label class="form-label small fw-semibold">{{ flabel }}</label>
+                            <div class="input-group input-group-sm">
+                                <input type="color" name="{{ fid }}" id="{{ fid }}"
+                                       class="form-control form-control-color color-picker-input"
+                                       value="{{ fval }}" style="max-width: 42px;">
+                                <input type="text" id="{{ fid }}_hex"
+                                       class="form-control font-monospace hex-text-input"
+                                       data-target="{{ fid }}"
+                                       value="{{ fval }}" maxlength="7" placeholder="#000000"
+                                       aria-label="{{ flabel }} hex code">
+                            </div>
+                        </div>
+                    {% endfor %}
                 </div>
 
                 <div class="mt-3">
@@ -126,6 +126,18 @@ document.addEventListener('DOMContentLoaded', function () {
     const previewLogoImg = document.getElementById('preview-logo-img');
     const previewLogoIcon = document.getElementById('preview-logo-icon');
 
+    function syncHexFromPicker(picker) {
+        const hexInput = document.getElementById(picker.id + '_hex');
+        if (hexInput) hexInput.value = picker.value.toLowerCase();
+    }
+
+    function setColorPair(id, hex) {
+        const picker = document.getElementById(id);
+        const hexInput = document.getElementById(id + '_hex');
+        if (picker) picker.value = hex;
+        if (hexInput) hexInput.value = hex;
+    }
+
     function updatePreview() {
         c2Wrap.style.opacity = bgType.value === 'solid' ? '0.4' : '1';
         previewBox.style.background = bgType.value === 'solid'
@@ -148,19 +160,46 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    document.querySelectorAll('.theme-preset').forEach(btn => {
-        btn.addEventListener('click', function () {
-            bgType.value = this.dataset.bgType;
-            c1.value = this.dataset.c1;
-            c2.value = this.dataset.c2;
-            textColor.value = this.dataset.text;
-            btnColor.value = this.dataset.btn;
-            btnTextColor.value = this.dataset.btnText;
+    document.querySelectorAll('.color-picker-input').forEach(picker => {
+        picker.addEventListener('input', function () {
+            syncHexFromPicker(this);
             updatePreview();
         });
     });
 
-    [bgType, c1, c2, textColor, btnColor, btnTextColor, btnStyle].forEach(el => {
+    document.querySelectorAll('.hex-text-input').forEach(hexInput => {
+        hexInput.addEventListener('input', function () {
+            let val = this.value.trim();
+            if (val && !val.startsWith('#')) {
+                val = '#' + val;
+            }
+            if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+                const picker = document.getElementById(this.dataset.target);
+                if (picker) {
+                    picker.value = val.toLowerCase();
+                    updatePreview();
+                }
+            }
+        });
+        hexInput.addEventListener('blur', function () {
+            const picker = document.getElementById(this.dataset.target);
+            if (picker) this.value = picker.value.toLowerCase();
+        });
+    });
+
+    document.querySelectorAll('.theme-preset').forEach(btn => {
+        btn.addEventListener('click', function () {
+            bgType.value = this.dataset.bgType;
+            setColorPair('bg_color1', this.dataset.c1);
+            setColorPair('bg_color2', this.dataset.c2);
+            setColorPair('text_color', this.dataset.text);
+            setColorPair('btn_color', this.dataset.btn);
+            setColorPair('btn_text_color', this.dataset.btnText);
+            updatePreview();
+        });
+    });
+
+    [bgType, btnStyle].forEach(el => {
         el.addEventListener('input', updatePreview);
         el.addEventListener('change', updatePreview);
     });

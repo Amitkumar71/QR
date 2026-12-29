@@ -2,18 +2,20 @@
 {% block title %}Dashboard - Dynamic QR{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center mb-4 gap-3">
     <h2 class="mb-0">Your QR Pages</h2>
-    <div class="d-flex gap-2 flex-wrap">
+    <div class="d-flex flex-column flex-sm-row gap-2">
         {% if pages %}
-            <a href="{{ url_for('main.export_zip', folder=selected_folder, format='svg') }}" class="btn btn-outline-dark btn-sm d-flex align-items-center">
-                <i class="fas fa-file-archive me-1"></i> Export SVGs (.zip)
-            </a>
-            <a href="{{ url_for('main.export_zip', folder=selected_folder, format='png') }}" class="btn btn-outline-secondary btn-sm d-flex align-items-center">
-                <i class="fas fa-file-archive me-1"></i> Export PNGs (.zip)
-            </a>
+            <div class="btn-group w-100 w-sm-auto" role="group">
+                <a href="{{ url_for('main.export_zip', folder=selected_folder, format='svg') }}" class="btn btn-outline-dark btn-sm d-flex align-items-center justify-content-center">
+                    <i class="fas fa-file-archive me-1"></i> SVGs
+                </a>
+                <a href="{{ url_for('main.export_zip', folder=selected_folder, format='png') }}" class="btn btn-outline-secondary btn-sm d-flex align-items-center justify-content-center">
+                    <i class="fas fa-file-archive me-1"></i> PNGs
+                </a>
+            </div>
         {% endif %}
-        <a href="{{ url_for('main.create_qr') }}" class="btn btn-primary">
+        <a href="{{ url_for('main.create_qr') }}" class="btn btn-primary w-100 w-sm-auto text-nowrap">
             <i class="fas fa-plus me-1"></i> Create New QR Page
         </a>
     </div>
@@ -34,11 +36,13 @@
         <h6 class="card-title mb-2">
             <i class="fas fa-upload me-1 text-warning"></i> Upload an Existing QR Image to Edit
         </h6>
-        <form method="POST" action="{{ url_for('main.upload') }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ url_for('main.upload') }}" enctype="multipart/form-data" class="row g-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="input-group">
+            <div class="col-12 col-sm">
                 <input type="file" name="file" class="form-control" accept="image/*" required>
-                <button class="btn btn-warning" type="submit">Find &amp; Edit</button>
+            </div>
+            <div class="col-12 col-sm-auto">
+                <button class="btn btn-warning w-100" type="submit">Find &amp; Edit</button>
             </div>
         </form>
     </div>
@@ -49,11 +53,11 @@
         {% for page in pages %}
             <div class="col-12">
                 <div class="card shadow-sm border-0">
-                    <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
-                        <div>
-                            <h5 class="mb-1">{{ page[1] }}</h5>
+                    <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3">
+                        <div class="min-w-0">
+                            <h5 class="mb-1 text-break">{{ page[1] }}</h5>
                             {% if page[2] %}
-                                <p class="text-muted small mb-1">{{ page[2] }}</p>
+                                <p class="text-muted small mb-2 text-break">{{ page[2] }}</p>
                             {% endif %}
                             <div class="d-flex gap-2 flex-wrap">
                                 <span class="badge bg-secondary">{{ page[4] }} link{{ 's' if page[4] != 1 else '' }}</span>
@@ -66,7 +70,7 @@
                                 {% endif %}
                             </div>
                         </div>
-                        <div class="d-flex gap-2 flex-wrap">
+                        <div class="dashboard-actions d-grid d-sm-flex gap-2 flex-wrap">
                             <a href="{{ url_for('main.qr_analytics', qr_id=page[0]) }}" class="btn btn-outline-info btn-sm">
                                 <i class="fas fa-chart-bar me-1"></i> Analytics
                             </a>
@@ -80,10 +84,11 @@
                                 <i class="fas fa-edit me-1"></i> Edit
                             </a>
                             <form method="POST" action="{{ url_for('main.delete_qr', qr_id=page[0]) }}"
+                                  class="d-grid d-sm-inline"
                                   onsubmit="return confirm('Delete this QR page? Existing printed QRs will stop working.');">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-outline-danger btn-sm">
-                                    <i class="fas fa-trash"></i>
+                                <button type="submit" class="btn btn-outline-danger btn-sm w-100" title="Delete">
+                                    <i class="fas fa-trash me-1 d-sm-none"></i><i class="fas fa-trash d-none d-sm-inline"></i><span class="d-sm-none">Delete</span>
                                 </button>
                             </form>
                         </div>
@@ -93,7 +98,7 @@
         {% endfor %}
     </div>
 {% else %}
-    <div class="card shadow-sm border-0 text-center p-5">
+    <div class="card shadow-sm border-0 text-center p-4 p-md-5">
         <p class="text-muted mb-3">You haven't created any QR link pages yet.</p>
         <div>
             <a href="{{ url_for('main.create_qr') }}" class="btn btn-primary">Create Your First QR Page</a>
